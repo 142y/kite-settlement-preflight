@@ -16,7 +16,18 @@ export function createRpc(endpoint, timeoutMs = 10000) {
         body: JSON.stringify({jsonrpc: '2.0', id, method, params}),
         signal
       });
-      if (!response.ok) throw new Error(`${method} returned HTTP ${response.status}`);
+      if (!response.ok) {
+        const status = `${method} returned HTTP ${response.status}`;
+        const retryAfter = response.headers.get('retry-after');
+        if ([429, 503].includes(response.status) && retryAfter) {
+          if (/^[0-9]+$/.test(retryAfter)) throw new Error(`${status}; retry after ${retryAfter}s`);
+          const date = new Date(retryAfter);
+          if (Number.isFinite(date.getTime()) && date.toUTCString() === retryAfter) {
+            throw new Error(`${status}; retry at ${retryAfter}`);
+          }
+        }
+        throw new Error(status);
+      }
       body = await response.json();
     } catch (error) {
       if (signal.aborted) throw new Error(`${method} timed out after ${timeoutMs} ms`, {cause: error});

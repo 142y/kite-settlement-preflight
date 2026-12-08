@@ -57,3 +57,24 @@ test('identifies the method on invalid JSON without echoing provider content', a
     });
   }
 });
+
+test('reports server retry instructions on rate limits and temporary outages', async t => {
+  let status, retryAfter;
+  const server = createServer((req, res) => {
+    res.writeHead(status, {'Retry-After': retryAfter});
+    res.end();
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const rpc = createRpc('http://127.0.0.1:' + server.address().port);
+  const date = 'Tue, 08 Dec 2026 14:20:00 GMT';
+  for (const [code, header, suffix] of [
+    [429, '30', '; retry after 30s'], [503, date, '; retry at ' + date],
+    [429, 'unknown', ''], [403, '30', '']
+  ]) {
+    status = code;
+    retryAfter = header;
+    await assert.rejects(rpc('eth_chainId', []), {message: `eth_chainId returned HTTP ${code}${suffix}`});
+  }
+});
