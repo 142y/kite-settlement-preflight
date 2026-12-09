@@ -11,7 +11,9 @@ const results = {eth_chainId: '0x940', eth_blockNumber: '0xab', eth_getCode: '0x
 for (const [method, value, message] of [
   ['eth_chainId', '0x93e', /Expected chain/],
   ['eth_blockNumber', '0x00', /invalid hex/],
-  ['eth_getCode', '0x', /bytecode/],
+  ['eth_getCode', '0x', /No token bytecode .* on testnet at block 0xab/],
+  ['eth_getCode', '0x123', /Malformed eth_getCode result/],
+  ['eth_getCode', null, /Malformed eth_getCode result/],
   ['eth_call', '0x12', /Malformed/],
   ['eth_call', '0x' + '6'.padStart(64, '0'), /Expected 18/]
 ]) {

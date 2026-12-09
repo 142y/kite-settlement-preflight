@@ -28,8 +28,11 @@ export async function checkSettlement(network, rpc, height, expectedSha256) {
   const block = height ?? await rpc('eth_blockNumber', []);
   quantity(block);
   const code = await rpc('eth_getCode', [token, block]);
+  if (code === '0x') {
+    throw new Error(`No token bytecode at ${token} on ${network} at block ${block}. Check the address and deployment height.`);
+  }
   if (typeof code !== 'string' || !/^0x(?:[0-9a-f]{2})+$/i.test(code)) {
-    throw new Error(`Missing or malformed token bytecode at block ${block}`);
+    throw new Error(`Malformed eth_getCode result for ${token} at block ${block}: expected hex-encoded bytes`);
   }
   const bytecode = Buffer.from(code.slice(2), 'hex');
   const bytecodeSha256 = createHash('sha256').update(bytecode).digest('hex');

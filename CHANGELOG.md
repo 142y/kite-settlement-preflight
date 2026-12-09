@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+Distinguish an undeployed token at the selected block from malformed RPC bytecode data.
+
 Display Retry-After seconds or a GMT date on HTTP 429 and 503 responses.
 
 Add offline CLI help with supported arguments, environment variables and exit codes.
