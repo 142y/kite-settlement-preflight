@@ -1,8 +1,8 @@
-import {networks, checkSettlement, isHexQuantity} from './check.js';
+import {networks, checkSettlement, isHexQuantity, isFinalityTag} from './check.js';
 import {createRpc} from './rpc.js';
 
 const args = process.argv.slice(2);
-const usage = 'Usage: node src/cli.js [testnet|mainnet] [decimal-or-hex-block-height]';
+const usage = 'Usage: node src/cli.js [testnet|mainnet] [decimal-or-hex-block-height|safe|finalized]';
 const [network = 'testnet', heightArg, ...extra] = args;
 const height = heightArg !== undefined && /^(?:0|[1-9][0-9]*)$/.test(heightArg)
   ? '0x' + BigInt(heightArg).toString(16)
@@ -19,7 +19,7 @@ KITE_EXPECTED_BYTECODE_SHA256 Compare deployed bytecode with a 64-digit hex dige
 
 Exit codes: 0 success, 1 check or configuration failure, 2 invalid arguments.`);
 } else if (extra.length || !Object.hasOwn(networks, network) ||
-    (height !== undefined && !isHexQuantity(height))) {
+    (height !== undefined && !isHexQuantity(height) && !isFinalityTag(height))) {
   console.error(usage);
   process.exitCode = 2;
 } else {

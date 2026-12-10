@@ -6,7 +6,7 @@ import {spawn, spawnSync} from 'node:child_process';
 import {checkSettlement} from '../src/check.js';
 
 const decimals = '0x' + '12'.padStart(64, '0');
-const results = {eth_chainId: '0x940', eth_blockNumber: '0xab', eth_getCode: '0x6000', eth_call: decimals};
+const results = {eth_chainId: '0x940', eth_blockNumber: '0xab', eth_getBlockByNumber: {number: '0xaa'}, eth_getCode: '0x6000', eth_call: decimals};
 
 for (const [method, value, message] of [
   ['eth_chainId', '0x93e', /Expected chain/],
@@ -23,7 +23,7 @@ for (const [method, value, message] of [
 }
 
 for (const [input, height] of [
-  [undefined, undefined], ['0x0', '0x0'], ['0x1506209', '0x1506209'],
+  [undefined, undefined], ['safe', '0xaa'], ['finalized', '0xaa'], ['0x0', '0x0'], ['0x1506209', '0x1506209'],
   ['0', '0x0'], ['171', '0xab'], ['9007199254740993', '0x20000000000001']
 ]) {
   test(`CLI reads the token at ${input ?? 'the current height'} over HTTP`, async t => {
@@ -50,6 +50,7 @@ for (const [input, height] of [
       bytecodeSha256:'f3df0a62b10f205b0f29768aa3d69e777154caaa179f64aabb0a4899c666b017'});
     assert.deepEqual(calls, [
       ['eth_chainId', []], ...(height === undefined ? [['eth_blockNumber', []]] : []),
+      ...(['safe', 'finalized'].includes(input) ? [['eth_getBlockByNumber', [input, false]]] : []),
       ['eth_getCode', [token, height ?? '0xab']],
       ['eth_call', [{to:token, data:'0x313ce567'}, height ?? '0xab']]
     ]);
@@ -120,5 +121,16 @@ test('both help flags print usage before loading RPC configuration', () => {
     assert.equal(result.stderr, '');
     assert.match(result.stdout, /KITE_EXPECTED_BYTECODE_SHA256/);
     assert.match(result.stdout, /decimal-or-hex-block-height/);
+  }
+});
+
+test('unavailable finality data fails before asset reads', async () => {
+  for (const header of [null, {}, {number: '0x00'}]) {
+    const rpc = method => {
+      if (method === 'eth_chainId') return results.eth_chainId;
+      assert.equal(method, 'eth_getBlockByNumber');
+      return header;
+    };
+    await assert.rejects(checkSettlement('testnet', rpc, 'finalized'), /no usable finalized block/);
   }
 });

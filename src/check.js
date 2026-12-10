@@ -9,6 +9,10 @@ export function isHexQuantity(value) {
   return typeof value === 'string' && /^0x(?:0|[1-9a-f][0-9a-f]*)$/i.test(value);
 }
 
+export function isFinalityTag(value) {
+  return value === 'safe' || value === 'finalized';
+}
+
 function quantity(value) {
   if (!isHexQuantity(value)) {
     throw new Error('RPC returned an invalid hex quantity');
@@ -18,14 +22,21 @@ function quantity(value) {
 
 export async function checkSettlement(network, rpc, height, expectedSha256) {
   const {chainId, token, decimals} = networks[network];
-  if (height !== undefined) quantity(height);
+  if (height !== undefined && !isFinalityTag(height)) quantity(height);
   if (expectedSha256 !== undefined &&
       (typeof expectedSha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(expectedSha256))) {
     throw new Error('Expected bytecode SHA-256 must contain 64 hex digits');
   }
   const actualChain = quantity(await rpc('eth_chainId', []));
   if (actualChain !== BigInt(chainId)) throw new Error(`Expected chain ${chainId}, received ${actualChain}`);
-  const block = height ?? await rpc('eth_blockNumber', []);
+  let block = height;
+  if (isFinalityTag(height)) {
+    const header = await rpc('eth_getBlockByNumber', [height, false]);
+    if (!isHexQuantity(header?.number)) throw new Error(`RPC returned no usable ${height} block height`);
+    block = header.number;
+  } else if (height === undefined) {
+    block = await rpc('eth_blockNumber', []);
+  }
   quantity(block);
   const code = await rpc('eth_getCode', [token, block]);
   if (code === '0x') {

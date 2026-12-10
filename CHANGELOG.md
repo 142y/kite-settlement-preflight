@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+Support provider-reported safe and finalized block heights for settlement checks.
+
 Distinguish an undeployed token at the selected block from malformed RPC bytecode data.
 
 Display Retry-After seconds or a GMT date on HTTP 429 and 503 responses.
