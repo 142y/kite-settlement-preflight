@@ -6,7 +6,8 @@ import {spawn, spawnSync} from 'node:child_process';
 import {checkSettlement} from '../src/check.js';
 
 const decimals = '0x' + '12'.padStart(64, '0');
-const results = {eth_chainId: '0x940', eth_blockNumber: '0xab', eth_getBlockByNumber: {number: '0xaa'}, eth_getCode: '0x6000', eth_call: decimals};
+const blockHash = '0x' + 'ab'.repeat(32);
+const results = {eth_chainId: '0x940', eth_blockNumber: '0xab', eth_getBlockByNumber: {number: '0xaa', hash: blockHash}, eth_getCode: '0x6000', eth_call: decimals};
 
 for (const [method, value, message] of [
   ['eth_chainId', '0x93e', /Expected chain/],
@@ -46,13 +47,15 @@ for (const [input, height] of [
     const [status] = await once(child, 'close');
     assert.equal(status, 0);
     const token = '0x38129cf4CE5E183eFF248F42A7D345Bb1B47621A';
-    assert.deepEqual(JSON.parse(output), {network:'testnet', chainId:2368, block:height ?? '0xab', token, decimals:18, bytecodeBytes:2,
+    const tagged = ['safe', 'finalized'].includes(input);
+    assert.deepEqual(JSON.parse(output), {network:'testnet', chainId:2368, ...(tagged ? {blockHash, blockTag: input} : {}), block:height ?? '0xab', token, decimals:18, bytecodeBytes:2,
       bytecodeSha256:'f3df0a62b10f205b0f29768aa3d69e777154caaa179f64aabb0a4899c666b017'});
     assert.deepEqual(calls, [
       ['eth_chainId', []], ...(height === undefined ? [['eth_blockNumber', []]] : []),
       ...(['safe', 'finalized'].includes(input) ? [['eth_getBlockByNumber', [input, false]]] : []),
       ['eth_getCode', [token, height ?? '0xab']],
-      ['eth_call', [{to:token, data:'0x313ce567'}, height ?? '0xab']]
+      ['eth_call', [{to:token, data:'0x313ce567'}, height ?? '0xab']],
+      ...(tagged ? [['eth_getBlockByNumber', [height, false]]] : [])
     ]);
   });
 }
@@ -132,5 +135,13 @@ test('unavailable finality data fails before asset reads', async () => {
       return header;
     };
     await assert.rejects(checkSettlement('testnet', rpc, 'finalized'), /no usable finalized block/);
+  }
+});
+
+test('rejects a tagged report when the resolved height changes hash or disappears', async () => {
+  for (const changed of [null, {number: '0xaa', hash: '0x' + 'cd'.repeat(32)}]) {
+    const rpc = (method, params) => method === 'eth_getBlockByNumber' && params[0] === '0xaa'
+      ? changed : results[method];
+    await assert.rejects(checkSettlement('testnet', rpc, 'safe'), /Could not confirm safe block/);
   }
 });

@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+Recheck the selected block hash after tagged reads and include it in successful reports.
+
 Support provider-reported safe and finalized block heights for settlement checks.
 
 Distinguish an undeployed token at the selected block from malformed RPC bytecode data.

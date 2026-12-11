@@ -28,6 +28,8 @@ node src/cli.js testnet 22045193
 You can also use `node src/cli.js mainnet finalized` or select `safe`.
 The provider must support the selected tag. The CLI resolves it once and
 uses the returned numeric height for both asset reads and the saved report.
+After the asset reads, the CLI checks that the same height still has the original
+block hash. Successful tagged reports include `blockTag` and `blockHash`.
 An unavailable tag fails the check without falling back to latest.
 
 Both asset reads use this height. Historical reads require a provider

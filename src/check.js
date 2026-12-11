@@ -30,9 +30,14 @@ export async function checkSettlement(network, rpc, height, expectedSha256) {
   const actualChain = quantity(await rpc('eth_chainId', []));
   if (actualChain !== BigInt(chainId)) throw new Error(`Expected chain ${chainId}, received ${actualChain}`);
   let block = height;
+  let blockHash;
   if (isFinalityTag(height)) {
     const header = await rpc('eth_getBlockByNumber', [height, false]);
     if (!isHexQuantity(header?.number)) throw new Error(`RPC returned no usable ${height} block height`);
+    if (typeof header.hash !== 'string' || !/^0x[0-9a-f]{64}$/i.test(header.hash)) {
+      throw new Error(`RPC returned no usable ${height} block hash`);
+    }
+    blockHash = header.hash.toLowerCase();
     block = header.number;
   } else if (height === undefined) {
     block = await rpc('eth_blockNumber', []);
@@ -53,5 +58,15 @@ export async function checkSettlement(network, rpc, height, expectedSha256) {
   const result = await rpc('eth_call', [{to: token, data: '0x313ce567'}, block]);
   if (typeof result !== 'string' || !/^0x[0-9a-f]{64}$/i.test(result)) throw new Error('Malformed decimals() response');
   if (BigInt(result) !== BigInt(decimals)) throw new Error(`Expected ${decimals} decimals, received ${BigInt(result)}`);
-  return {network, chainId, block, token, decimals, bytecodeBytes: bytecode.length, bytecodeSha256};
+  const report = {network, chainId, block, token, decimals, bytecodeBytes: bytecode.length, bytecodeSha256};
+  if (blockHash) {
+    const confirmed = await rpc('eth_getBlockByNumber', [block, false]);
+    if (!isHexQuantity(confirmed?.number) || BigInt(confirmed.number) !== BigInt(block) ||
+        typeof confirmed.hash !== 'string' || confirmed.hash.toLowerCase() !== blockHash) {
+      throw new Error(`Could not confirm ${height} block ${block} after asset reads. Retry the check.`);
+    }
+    report.blockHash = blockHash;
+    report.blockTag = height;
+  }
+  return report;
 }
