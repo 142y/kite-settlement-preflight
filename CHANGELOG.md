@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+Support replaying a saved report with its expected block hash and numeric height.
+
 Recheck the selected block hash after tagged reads and include it in successful reports.
 
 Support provider-reported safe and finalized block heights for settlement checks.

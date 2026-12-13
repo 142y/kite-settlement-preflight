@@ -145,3 +145,31 @@ test('rejects a tagged report when the resolved height changes hash or disappear
     await assert.rejects(checkSettlement('testnet', rpc, 'safe'), /Could not confirm safe block/);
   }
 });
+
+test('replays a saved block and confirms its header after asset reads', async () => {
+  const calls = [];
+  const rpc = (method, params) => { calls.push([method, params]); return results[method]; };
+  const report = await checkSettlement('testnet', rpc, '0xaa', undefined, blockHash.toUpperCase());
+  assert.equal(report.blockHash, blockHash);
+  assert.equal(report.blockTag, undefined);
+  assert.deepEqual(calls.filter(([method]) => method === 'eth_getBlockByNumber'),
+    Array(2).fill(['eth_getBlockByNumber', ['0xaa', false]]));
+});
+
+test('refuses a different saved height or hash before reading assets', async () => {
+  for (const [height, hash] of [['0xab', blockHash], ['0xaa', '0x' + '01'.repeat(32)]]) {
+    const rpc = method => {
+      assert.ok(['eth_chainId', 'eth_getBlockByNumber'].includes(method));
+      return results[method];
+    };
+    await assert.rejects(checkSettlement('testnet', rpc, height, undefined, hash), /Saved block does not match/);
+  }
+});
+
+test('requires a numeric height and a complete hash before replay', async () => {
+  const rpc = () => assert.fail('unexpected RPC');
+  for (const height of [undefined, 'safe']) {
+    await assert.rejects(checkSettlement('testnet', rpc, height, undefined, blockHash), /numeric block height/);
+  }
+  await assert.rejects(checkSettlement('testnet', rpc, '0xaa', undefined, '0x12'), /64 hex digits/);
+});

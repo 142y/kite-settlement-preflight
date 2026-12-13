@@ -20,24 +20,34 @@ function quantity(value) {
   return BigInt(value);
 }
 
-export async function checkSettlement(network, rpc, height, expectedSha256) {
+export async function checkSettlement(network, rpc, height, expectedSha256, expectedBlockHash) {
   const {chainId, token, decimals} = networks[network];
   if (height !== undefined && !isFinalityTag(height)) quantity(height);
   if (expectedSha256 !== undefined &&
       (typeof expectedSha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(expectedSha256))) {
     throw new Error('Expected bytecode SHA-256 must contain 64 hex digits');
   }
+  if (expectedBlockHash !== undefined) {
+    if (typeof expectedBlockHash !== 'string' || !/^0x[0-9a-f]{64}$/i.test(expectedBlockHash)) {
+      throw new Error('Expected block hash must be 0x followed by 64 hex digits');
+    }
+    if (!isHexQuantity(height)) throw new Error('A saved block hash requires a numeric block height');
+  }
   const actualChain = quantity(await rpc('eth_chainId', []));
   if (actualChain !== BigInt(chainId)) throw new Error(`Expected chain ${chainId}, received ${actualChain}`);
   let block = height;
   let blockHash;
-  if (isFinalityTag(height)) {
+  if (isFinalityTag(height) || expectedBlockHash !== undefined) {
     const header = await rpc('eth_getBlockByNumber', [height, false]);
     if (!isHexQuantity(header?.number)) throw new Error(`RPC returned no usable ${height} block height`);
     if (typeof header.hash !== 'string' || !/^0x[0-9a-f]{64}$/i.test(header.hash)) {
       throw new Error(`RPC returned no usable ${height} block hash`);
     }
     blockHash = header.hash.toLowerCase();
+    if (expectedBlockHash !== undefined &&
+        (BigInt(header.number) !== BigInt(height) || blockHash !== expectedBlockHash.toLowerCase())) {
+      throw new Error(`Saved block does not match the provider header at ${height}`);
+    }
     block = header.number;
   } else if (height === undefined) {
     block = await rpc('eth_blockNumber', []);
@@ -66,7 +76,7 @@ export async function checkSettlement(network, rpc, height, expectedSha256) {
       throw new Error(`Could not confirm ${height} block ${block} after asset reads. Retry the check.`);
     }
     report.blockHash = blockHash;
-    report.blockTag = height;
+    if (isFinalityTag(height)) report.blockTag = height;
   }
   return report;
 }

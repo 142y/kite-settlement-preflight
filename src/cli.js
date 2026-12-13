@@ -15,6 +15,7 @@ Example: node src/cli.js testnet 22045354
 
 KITE_RPC_URL                  Override the network RPC endpoint.
 KITE_RPC_TIMEOUT_MS           Per-request timeout in milliseconds (default: 10000).
+KITE_EXPECTED_BLOCK_HASH      Require the saved block hash at a numeric height.
 KITE_EXPECTED_BYTECODE_SHA256 Compare deployed bytecode with a 64-digit hex digest.
 
 Exit codes: 0 success, 1 check or configuration failure, 2 invalid arguments.`);
@@ -27,7 +28,7 @@ Exit codes: 0 success, 1 check or configuration failure, 2 invalid arguments.`);
     const timeout = process.env.KITE_RPC_TIMEOUT_MS;
     const rpc = createRpc(process.env.KITE_RPC_URL ?? networks[network].rpc,
       timeout === undefined ? undefined : Number(timeout));
-    console.log(JSON.stringify(await checkSettlement(network, rpc, height, process.env.KITE_EXPECTED_BYTECODE_SHA256), null, 2));
+    console.log(JSON.stringify(await checkSettlement(network, rpc, height, process.env.KITE_EXPECTED_BYTECODE_SHA256, process.env.KITE_EXPECTED_BLOCK_HASH), null, 2));
   } catch (error) {
     console.error(`Preflight failed: ${error.message}`);
     process.exitCode = 1;

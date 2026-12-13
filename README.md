@@ -32,6 +32,17 @@ After the asset reads, the CLI checks that the same height still has the origina
 block hash. Successful tagged reports include `blockTag` and `blockHash`.
 An unavailable tag fails the check without falling back to latest.
 
+To replay a saved tagged report against the same block, set
+`KITE_EXPECTED_BLOCK_HASH` to its `blockHash` and pass its numeric `block`.
+For example, if the original output is in `report.json` and you have jq:
+
+~~~sh
+KITE_EXPECTED_BLOCK_HASH="$(jq -er '.blockHash' report.json)" node src/cli.js "$(jq -er '.network' report.json)" "$(jq -er '.block' report.json)"
+~~~
+
+The CLI compares the saved height and hash before reading the token and checks
+the header again afterward. A changed block makes the command fail.
+
 Both asset reads use this height. Historical reads require a provider
 that still serves the requested state. A missing historical state causes
 the command to fail. If the provider reports missing state, set KITE_RPC_URL
