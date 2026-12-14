@@ -78,3 +78,13 @@ test('reports server retry instructions on rate limits and temporary outages', a
     await assert.rejects(rpc('eth_chainId', []), {message: `eth_chainId returned HTTP ${code}${suffix}`});
   }
 });
+
+test('identifies the interrupted request without printing the configured endpoint', async t => {
+  const server = createServer(req => req.socket.destroy());
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const rpc = createRpc('http://127.0.0.1:' + server.address().port + '/private-endpoint');
+  await assert.rejects(rpc('eth_getCode', []), {message:
+    'Connection to the RPC provider failed during eth_getCode. Check KITE_RPC_URL and network connectivity.'});
+});

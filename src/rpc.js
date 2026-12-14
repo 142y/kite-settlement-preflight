@@ -34,6 +34,9 @@ export function createRpc(endpoint, timeoutMs = 10000) {
       if (error instanceof SyntaxError) {
         throw new Error(`${method} returned invalid JSON. Check that KITE_RPC_URL points to a JSON-RPC endpoint.`);
       }
+      if (error instanceof TypeError) {
+        throw new Error(`Connection to the RPC provider failed during ${method}. Check KITE_RPC_URL and network connectivity.`, {cause: error});
+      }
       throw error;
     }
     if (body?.jsonrpc !== '2.0' || body.id !== id || Object.hasOwn(body, 'error') === Object.hasOwn(body, 'result')) {

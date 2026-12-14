@@ -68,7 +68,9 @@ failure to stderr. Exit 2 reports invalid CLI arguments.
 Set `KITE_RPC_TIMEOUT_MS` to change the deadline for each RPC request,
 including the response body. The default is 10000 milliseconds. For example,
 `KITE_RPC_TIMEOUT_MS=3000 node src/cli.js testnet` gives each call three seconds.
-A timeout names the method on stderr and exits with status 1.
+A timeout names the method on stderr and exits with status 1. A dropped
+connection also reports the interrupted method. Check the endpoint configured
+in KITE_RPC_URL and verify that the provider is reachable from this machine.
 
 ## Checking an expected fingerprint
 
