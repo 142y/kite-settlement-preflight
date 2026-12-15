@@ -173,3 +173,27 @@ test('requires a numeric height and a complete hash before replay', async () => 
   }
   await assert.rejects(checkSettlement('testnet', rpc, '0xaa', undefined, '0x12'), /64 hex digits/);
 });
+
+test('CLI selects the network endpoint and honors a per-run override', async t => {
+  const requests = [];
+  const server = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const {id} = JSON.parse(Buffer.concat(chunks));
+    requests.push(req.url);
+    res.end(JSON.stringify({jsonrpc: '2.0', id, result: '0x0'}));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const url = 'http://127.0.0.1:' + server.address().port;
+  const env = {...process.env, KITE_TESTNET_RPC_URL: url + '/test', KITE_MAINNET_RPC_URL: url + '/main'};
+  delete env.KITE_RPC_URL;
+  for (const [network, override] of [['mainnet', false], ['testnet', false], ['testnet', true]]) {
+    const child = spawn(process.execPath, ['src/cli.js', network], {
+      env: override ? {...env, KITE_RPC_URL: url + '/override'} : env
+    });
+    assert.equal((await once(child, 'close'))[0], 1);
+  }
+  assert.deepEqual(requests, ['/main', '/test', '/override']);
+});

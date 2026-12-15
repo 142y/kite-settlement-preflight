@@ -49,7 +49,11 @@ the command to fail. If the provider reports missing state, set KITE_RPC_URL
 to an archive endpoint and repeat the command at the same height.
 
 The default network is testnet. Set KITE_RPC_URL to check a provider used by
-your deployment, or use Node's environment file option.
+your deployment, or use Node's environment file option. To use one environment
+file for both networks, set `KITE_TESTNET_RPC_URL` and `KITE_MAINNET_RPC_URL`
+separately. The CLI selects the endpoint for the requested network and falls
+back to its built-in endpoint when that variable is unset. `KITE_RPC_URL`
+takes precedence over either network-specific setting.
 
 ~~~sh
 cp .env.example .env
